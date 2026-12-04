@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHAINWORDS — Link the letters. Keep the chain alive.</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0d2b2e; color: #f4ead8;
+    font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
+  #app { max-width: 1240px; margin: 0 auto; padding: 14px 20px 20px; }
+  .topbar { display: flex; align-items: baseline; gap: 18px; border-bottom: 3px solid #1f5a60;
+    padding-bottom: 10px; margin-bottom: 14px; }
+  .brand { font-size: 34px; font-weight: 900; letter-spacing: 2px; color: #f2b134; }
+  .brand .logo { font-size: 30px; }
+  .tagline { font-size: 16px; color: #9dbfb3; font-style: italic; }
+  .top-score { margin-left: auto; font-size: 18px; letter-spacing: 1px; color: #9dbfb3; }
+  .top-score b { font-size: 30px; color: #f2b134; }
+  .layout { display: flex; gap: 22px; align-items: flex-start; }
+  .board-wrap { flex: 0 0 600px; }
+  .board-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .chain-badge { background: #123a3e; border: 2px solid #1f5a60; border-radius: 999px;
+    padding: 7px 16px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
+  .chain-badge.hot { background: #f2b134; color: #241a00; border-color: #f2b134; }
+  .timer { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .timer.low { color: #ff6b5e; }
+  .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+  .tile { aspect-ratio: 1; border: none; border-radius: 14px; cursor: pointer;
+    background: #f7efdc; color: #17323a; font-size: 36px; font-weight: 900;
+    font-family: inherit; position: relative;
+    box-shadow: 0 4px 0 #cbb98f; transition: transform .06s, background .08s; }
+  .tile:hover { transform: translateY(-2px); }
+  .tile.gold { background: #f2b134; color: #241a00; box-shadow: 0 4px 0 #b57e14; font-size: 30px; }
+  .tile.required { outline: 4px dashed #ff7a59; outline-offset: 2px; }
+  .tile.traced { background: #ff7a59; color: #fff; box-shadow: 0 4px 0 #b34a34; transform: translateY(-2px); }
+  .tile.traced::after { content: var(--order); position: absolute; top: 4px; left: 7px;
+    font-size: 13px; font-weight: 700; color: #ffe9c9; }
+  .wordbar { display: flex; align-items: baseline; gap: 12px; margin-top: 14px;
+    background: #123a3e; border: 2px solid #1f5a60; border-radius: 12px; padding: 10px 14px; }
+  .word-label { font-size: 13px; letter-spacing: 2px; color: #9dbfb3; }
+  .current-word { font-size: 30px; font-weight: 900; letter-spacing: 4px; color: #f2b134; min-height: 36px; }
+  .preview { margin-left: auto; font-size: 16px; color: #7fd08a; font-weight: 700; }
+  .actions { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { flex: 1; border: 2px solid #1f5a60; background: #123a3e; color: #f4ead8;
+    font-size: 16px; font-weight: 800; letter-spacing: 1px; border-radius: 10px;
+    padding: 12px 8px; cursor: pointer; font-family: inherit; }
+  .btn:hover { border-color: #f2b134; }
+  .btn.primary { background: #f2b134; border-color: #f2b134; color: #241a00; }
+  .btn.big { font-size: 22px; padding: 16px; width: 100%; }
+  .message { min-height: 24px; margin: 12px 2px 0; font-size: 17px; font-weight: 700; }
+  .message.good { color: #7fd08a; }
+  .message.bad { color: #ff6b5e; }
+  .side { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .panel { background: #123a3e; border: 2px solid #1f5a60; border-radius: 14px; padding: 14px 16px; }
+  .panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: 2px; color: #f2b134; }
+  .panel p { margin: 6px 0; font-size: 15px; line-height: 1.45; color: #d8e6dd; }
+  .next { font-size: 16px !important; }
+  .req { font-size: 24px; color: #ff7a59; }
+  .hint { color: #9dbfb3 !important; font-size: 13px !important; }
+  .found { margin: 4px 0 0; padding-left: 22px; font-size: 16px; }
+  .found li { display: flex; gap: 10px; padding: 3px 0; }
+  .found .fw { font-weight: 900; letter-spacing: 2px; }
+  .found .fp { color: #7fd08a; font-weight: 700; margin-left: auto; }
+  .found .fc { color: #f2b134; font-weight: 700; }
+  .tips p { font-size: 14px !important; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(4, 18, 20, .88);
+    align-items: center; justify-content: center; z-index: 10; }
+  .overlay.show { display: flex; }
+  .card { background: #123a3e; border: 3px solid #f2b134; border-radius: 20px;
+    max-width: 760px; width: 92%; padding: 28px 34px; text-align: center;
+    box-shadow: 0 18px 60px rgba(0,0,0,.6); max-height: 92vh; overflow: auto; }
+  .howto-kicker { letter-spacing: 3px; font-size: 13px; color: #9dbfb3; font-weight: 800; }
+  .card h1 { margin: 8px 0 4px; font-size: 44px; letter-spacing: 2px; color: #f2b134; line-height: 1.05; }
+  .howto-sub { font-size: 19px; line-height: 1.5; color: #f4ead8; }
+  .example { display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 16px 0; flex-wrap: wrap; }
+  .ex-word { background: #f7efdc; color: #17323a; font-weight: 900; letter-spacing: 3px;
+    font-size: 20px; border-radius: 8px; padding: 8px 12px; }
+  .ex-arrow { font-size: 15px; color: #9dbfb3; }
+  .rules { text-align: left; font-size: 17px; line-height: 1.55; margin: 10px 0 20px; }
+  .rules li { margin-bottom: 8px; }
+  .howto-foot { color: #9dbfb3; font-size: 13px; margin: 14px 0 0; }
+  .final-score { font-size: 72px; color: #f2b134; }
+  .stats { display: flex; justify-content: center; gap: 34px; margin: 12px 0 6px; }
+  .stats div { display: flex; flex-direction: column; }
+  .stats b { font-size: 30px; color: #f4ead8; }
+  .stats span { font-size: 13px; color: #9dbfb3; letter-spacing: 1px; }
+  .over-list { text-align: left; max-width: 420px; margin: 10px auto 18px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
