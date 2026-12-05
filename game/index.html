@@ -35,6 +35,32 @@
   .tile.traced { background: #ff7a59; color: #fff; box-shadow: 0 4px 0 #b34a34; transform: translateY(-2px); }
   .tile.traced::after { content: var(--order); position: absolute; top: 4px; left: 7px;
     font-size: 13px; font-weight: 700; color: #ffe9c9; }
+  .tile.link { outline: 4px solid #f2b134; outline-offset: 2px; }
+  .tile.link::before { content: '⛓'; position: absolute; top: 2px; right: 6px; font-size: 14px; }
+  .tile.hint-flash { animation: hintpulse .5s ease-in-out 4; }
+  @keyframes hintpulse { 50% { outline: 4px solid #7fd08a; outline-offset: 2px; background: #7fd08a; } }
+  .board-box { position: relative; }
+  .trace-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .popup { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%);
+    font-size: 44px; font-weight: 900; color: #f2b134; text-shadow: 0 3px 0 rgba(0,0,0,.45);
+    opacity: 0; pointer-events: none; z-index: 5; white-space: nowrap; }
+  .popup.show { animation: rise 1.1s ease-out forwards; }
+  @keyframes rise { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.8); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    100% { opacity: 0; transform: translate(-50%, -140%) scale(1); } }
+  .banner { position: absolute; left: 50%; top: 8px; transform: translateX(-50%) scale(.9);
+    background: #f2b134; color: #241a00; font-weight: 900; font-size: 18px; letter-spacing: 1px;
+    padding: 8px 18px; border-radius: 999px; opacity: 0; pointer-events: none; z-index: 6;
+    transition: opacity .2s, transform .2s; white-space: nowrap; }
+  .banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  .banner.surge { background: #ff7a59; color: #fff; }
+  .meter { position: relative; height: 16px; background: #123a3e; border: 2px solid #1f5a60;
+    border-radius: 999px; margin-bottom: 10px; overflow: hidden; }
+  .meter-fill { height: 100%; background: linear-gradient(90deg, #f2b134, #ff7a59); width: 0%;
+    transition: width .3s; }
+  .meter-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #f4ead8;
+    text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .wordbar { display: flex; align-items: baseline; gap: 12px; margin-top: 14px;
     background: #123a3e; border: 2px solid #1f5a60; border-radius: 12px; padding: 10px 14px; }
   .word-label { font-size: 13px; letter-spacing: 2px; color: #9dbfb3; }
@@ -45,6 +71,7 @@
     font-size: 16px; font-weight: 800; letter-spacing: 1px; border-radius: 10px;
     padding: 12px 8px; cursor: pointer; font-family: inherit; }
   .btn:hover { border-color: #f2b134; }
+  .btn:disabled { opacity: .45; cursor: default; }
   .btn.primary { background: #f2b134; border-color: #f2b134; color: #241a00; }
   .btn.big { font-size: 22px; padding: 16px; width: 100%; }
   .message { min-height: 24px; margin: 12px 2px 0; font-size: 17px; font-weight: 700; }
@@ -55,6 +82,7 @@
   .panel h2 { margin: 0 0 8px; font-size: 15px; letter-spacing: 2px; color: #f2b134; }
   .panel p { margin: 6px 0; font-size: 15px; line-height: 1.45; color: #d8e6dd; }
   .next { font-size: 16px !important; }
+  .link-line { color: #f2b134 !important; font-weight: 700; }
   .req { font-size: 24px; color: #ff7a59; }
   .hint { color: #9dbfb3 !important; font-size: 13px !important; }
   .found { margin: 4px 0 0; padding-left: 22px; font-size: 16px; }
@@ -80,6 +108,17 @@
   .rules { text-align: left; font-size: 17px; line-height: 1.55; margin: 10px 0 20px; }
   .rules li { margin-bottom: 8px; }
   .howto-foot { color: #9dbfb3; font-size: 13px; margin: 14px 0 0; }
+  .howto-chain-note { font-size: 14px; color: #9dbfb3; margin: -6px 0 4px; }
+  .link-letter { background: #ff7a59; color: #fff; border-radius: 4px; padding: 0 3px; }
+  .grade-line { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0 2px; }
+  .grade { font-size: 58px; font-weight: 900; line-height: 1; width: 84px; height: 84px;
+    display: flex; align-items: center; justify-content: center; border-radius: 50%;
+    border: 4px solid #f2b134; color: #f2b134; }
+  .grade-S { background: #f2b134; color: #241a00; }
+  .grade-A { color: #7fd08a; border-color: #7fd08a; }
+  .grade-B { color: #f4ead8; }
+  .grade-C { color: #9dbfb3; border-color: #9dbfb3; }
+  .grade-note { font-size: 19px; font-weight: 800; }
   .final-score { font-size: 72px; color: #f2b134; }
   .stats { display: flex; justify-content: center; gap: 34px; margin: 12px 0 6px; }
   .stats div { display: flex; flex-direction: column; }

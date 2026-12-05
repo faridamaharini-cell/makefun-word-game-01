@@ -8,11 +8,15 @@ import {
   CHAIN_MAX,
   CHAIN_STEP,
   GOLD_MULTIPLIER,
+  HINTS_PER_ROUND,
   LETTER_POINTS,
   LONG_WORD_AT,
   LONG_WORD_BONUS,
   MIN_WORD,
+  PERFECT_LINK_BONUS,
   ROUND_SECONDS,
+  SURGE_BONUS,
+  SURGE_STEPS,
 } from './config.js';
 import { dealPlayableBoard, findWords, mulberry32, wordOf } from './grid.js';
 import { isWord } from './words.js';
@@ -54,6 +58,15 @@ export function createGame(seed = 1) {
     bestWordPoints: 0,
     secondsLeft: ROUND_SECONDS,
     requiredStart: null,
+    // Where the last accepted word ended: starting the next word on this
+    // exact tile is a PERFECT LINK (+25). The chain lives on the board.
+    lastEnd: null,
+    perfectLinks: 0,
+    // Surge milestones already fired this round (chain counts, e.g. [3, 5]).
+    surges: [],
+    hintsLeft: HINTS_PER_ROUND,
+    // Last bonus fired, for the banner/popup: { kind, text } or null.
+    lastBonus: null,
     trace: [],
     message: null,
     messageKind: null,
@@ -74,6 +87,11 @@ export function startRound(game) {
   game.bestWordPoints = 0;
   game.secondsLeft = ROUND_SECONDS;
   game.requiredStart = null;
+  game.lastEnd = null;
+  game.perfectLinks = 0;
+  game.surges = [];
+  game.hintsLeft = HINTS_PER_ROUND;
+  game.lastBonus = null;
   game.trace = [];
   game.message = null;
   game.lastScored = null;
@@ -100,6 +118,12 @@ function setMessage(game, text, kind) {
  * Submit the traced word. Returns true when it scores. The chain rule and
  * the dictionary are both enforced here, and the message says exactly why
  * a word was refused, so the player always knows what to do next.
+ *
+ * RESCUE RULE (v2): a valid word that starts with the wrong letter still
+ * scores — at 1.0x, with no chain bonus — and restarts a NEW chain from
+ * its own last letter. A round can never dead-end on a board with no
+ * chain-legal word left; chaining stays strictly better (up to 3.0x plus
+ * Perfect Links and Surges), but the player is never stuck.
  */
 export function submitWord(game) {
   const word = currentWord(game);
@@ -107,11 +131,6 @@ export function submitWord(game) {
   game.trace = [];
   if (word.length < MIN_WORD) {
     setMessage(game, `Too short — words need ${MIN_WORD}+ letters.`, 'bad');
-    return false;
-  }
-  if (game.requiredStart && word[0] !== game.requiredStart) {
-    game.chain = 0;
-    setMessage(game, `Chain broken! Next word must start with ${game.requiredStart}.`, 'bad');
     return false;
   }
   if (!isWord(word)) {
@@ -123,22 +142,72 @@ export function submitWord(game) {
     setMessage(game, `"${word}" already found — try another.`, 'bad');
     return false;
   }
-  const gained = Math.round(basePoints(game.tiles, path) * chainMultiplier(game.chain + 1));
+  const breaksChain = game.requiredStart !== null && word[0] !== game.requiredStart;
+  if (breaksChain) {
+    const gained = basePoints(game.tiles, path);
+    game.chain = 1;
+    game.bestChain = Math.max(game.bestChain, game.chain);
+    game.score += gained;
+    game.usedWords.add(word);
+    game.wordsFound.push({ word, points: gained, chain: game.chain, perfect: false, rescue: true });
+    if (gained > game.bestWordPoints) {
+      game.bestWord = word;
+      game.bestWordPoints = gained;
+    }
+    game.requiredStart = word[word.length - 1];
+    game.lastEnd = path[path.length - 1];
+    game.lastScored = { word, points: gained, chain: game.chain, perfect: false, surge: 0, rescue: true };
+    game.lastBonus = null;
+    setMessage(
+      game,
+      `"${word}" +${gained} pts — chain restarted at 1.0x. Next word starts with ${game.requiredStart}.`,
+      'good',
+    );
+    return true;
+  }
+  const perfect =
+    game.lastEnd !== null && path[0][0] === game.lastEnd[0] && path[0][1] === game.lastEnd[1];
+  let gained = Math.round(basePoints(game.tiles, path) * chainMultiplier(game.chain + 1));
+  if (perfect) gained += PERFECT_LINK_BONUS;
   game.chain += 1;
   game.bestChain = Math.max(game.bestChain, game.chain);
+  if (perfect) game.perfectLinks += 1;
+  // Surge: the first time the chain reaches a milestone, pay the bonus.
+  let surge = 0;
+  if (SURGE_STEPS.includes(game.chain) && !game.surges.includes(game.chain)) {
+    surge = SURGE_BONUS[game.chain];
+    game.surges.push(game.chain);
+    gained += surge;
+  }
   game.score += gained;
   game.usedWords.add(word);
-  game.wordsFound.push({ word, points: gained, chain: game.chain });
+  game.wordsFound.push({ word, points: gained, chain: game.chain, perfect, rescue: false });
   if (gained > game.bestWordPoints) {
     game.bestWord = word;
     game.bestWordPoints = gained;
   }
   game.requiredStart = word[word.length - 1];
-  game.lastScored = { word, points: gained, chain: game.chain };
+  game.lastEnd = path[path.length - 1];
+  game.lastScored = { word, points: gained, chain: game.chain, perfect, surge };
+  if (surge > 0) {
+    game.lastBonus = { kind: 'surge', text: `⚡ SURGE ×${game.chain} — +${surge} bonus!` };
+  } else if (perfect) {
+    game.lastBonus = { kind: 'perfect', text: `⛓ PERFECT LINK +${PERFECT_LINK_BONUS}!` };
+  } else {
+    game.lastBonus = null;
+  }
   const mult = chainMultiplier(game.chain);
+  const extra = [
+    perfect ? `PERFECT LINK +${PERFECT_LINK_BONUS}` : null,
+    surge > 0 ? `SURGE +${surge}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   setMessage(
     game,
-    `"${word}" +${gained} pts — chain x${game.chain} (${mult.toFixed(1)}x). Next word starts with ${game.requiredStart}.`,
+    `"${word}" +${gained} pts — chain x${game.chain} (${mult.toFixed(1)}x).` +
+      (extra ? ` ${extra}.` : '') +
+      ` Next word starts with ${game.requiredStart}.`,
     'good',
   );
   return true;
@@ -160,4 +229,46 @@ export function tick(game, dt) {
 export function hintCount(game, letter) {
   if (!letter) return findWords(game.tiles, null, 999).length;
   return findWords(game.tiles, letter, 999).length;
+}
+
+/** The chain count the next surge fires at, or null when all are spent. */
+export function nextSurge(game) {
+  for (const step of SURGE_STEPS) {
+    if (!game.surges.includes(step)) return step;
+  }
+  return null;
+}
+
+/**
+ * Spend one hint: the first tile of the best chain-legal word on the board.
+ * Prefers a PERFECT LINK opening (4+ letters) over the longest word, so a
+ * hint teaches the twist instead of just handing over points. Returns
+ * { tile: [row, col], word } or null when nothing is playable.
+ */
+export function useHint(game) {
+  if (game.hintsLeft <= 0) return null;
+  const options = findWords(game.tiles, game.requiredStart, 400).filter(
+    ([word]) => !game.usedWords.has(word),
+  );
+  if (options.length === 0) return null;
+  const perfect = options.filter(
+    ([word, path]) =>
+      game.lastEnd !== null &&
+      path[0][0] === game.lastEnd[0] &&
+      path[0][1] === game.lastEnd[1] &&
+      word.length >= 4,
+  );
+  const pool = perfect.length > 0 ? perfect : options;
+  pool.sort((a, b) => b[0].length - a[0].length || b[0].localeCompare(a[0]));
+  const [word, path] = pool[0];
+  game.hintsLeft -= 1;
+  return { tile: path[0], word };
+}
+
+/** Letter grade for a final score: what the end screen shows. */
+export function gradeFor(score) {
+  if (score >= 700) return 'S';
+  if (score >= 500) return 'A';
+  if (score >= 300) return 'B';
+  return 'C';
 }

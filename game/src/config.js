@@ -31,6 +31,21 @@ export const LONG_WORD_BONUS = 15;
 // A gold tile doubles the letter it carries.
 export const GOLD_MULTIPLIER = 2;
 
+// PERFECT LINK: when the next word starts on the exact tile where the
+// previous word ended, the link is perfect — a flat bonus on top of the
+// word, and the chain keeps climbing. The chain is spatial now, not just
+// alphabetical: the player can SEE where the next word should begin.
+export const PERFECT_LINK_BONUS = 25;
+
+// SURGE: chaining this many words in a row fires a surge bonus, once each.
+// Surges give the round an arc — the player is always one word away from
+// the next payoff.
+export const SURGE_STEPS = [3, 5, 8];
+export const SURGE_BONUS = { 3: 25, 5: 50, 8: 100 };
+
+// HINT: how many times a round the player may ask for a starting tile.
+export const HINTS_PER_ROUND = 3;
+
 // Look of the game: deep teal board, warm amber accents, cream tiles.
 export const COLORS = {
   page: '#0d2b2e',

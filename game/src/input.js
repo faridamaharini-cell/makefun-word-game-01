@@ -4,7 +4,7 @@
 // the trace along adjacent matching tiles, Enter submits, Backspace undoes.
 
 import { isAdjacent, pathHas } from './grid.js';
-import { SCREEN_PLAY, submitWord } from './game.js';
+import { SCREEN_PLAY, submitWord, useHint } from './game.js';
 
 export function attachInput(view, game) {
   const board = view.els.tiles[0].parentElement;
@@ -99,6 +99,13 @@ export function attachInput(view, game) {
         }
       }
       if (candidates.length > 0) {
+        // Prefer the link tile: typing the required letter on the tile the
+        // last word ended on is a PERFECT LINK.
+        candidates.sort(([r1, c1], [r2, c2]) => {
+          const link1 = game.lastEnd && r1 === game.lastEnd[0] && c1 === game.lastEnd[1] ? 0 : 1;
+          const link2 = game.lastEnd && r2 === game.lastEnd[0] && c2 === game.lastEnd[1] ? 0 : 1;
+          return link1 - link2;
+        });
         game.trace.push(candidates[0]);
         view.update();
       }
@@ -110,6 +117,21 @@ export function attachInput(view, game) {
   });
   document.querySelector('#btn-clear')?.addEventListener('click', () => {
     game.trace = [];
+    view.update();
+  });
+  document.querySelector('#btn-hint')?.addEventListener('click', () => {
+    const hint = useHint(game);
+    if (hint) {
+      view.flashHint(hint.tile[0], hint.tile[1]);
+      game.message = `💡 Start your next word on the flashing tile — a ${hint.word.length}-letter word begins there.`;
+      game.messageKind = 'good';
+    } else if (game.hintsLeft <= 0) {
+      game.message = 'No hints left this round.';
+      game.messageKind = 'bad';
+    } else {
+      game.message = 'No chain-legal word on this board — submit any word to reset the chain.';
+      game.messageKind = 'bad';
+    }
     view.update();
   });
   document.querySelector('#btn-howto')?.addEventListener('click', () => {

@@ -13,7 +13,23 @@ function bestMove(game) {
   const options = findWords(game.tiles, game.requiredStart, 400)
     .filter(([word]) => !game.usedWords.has(word))
     .sort((a, b) => b[0].length - a[0].length || b[0].localeCompare(a[0]));
-  return options[0] ?? null;
+  // Prefer a PERFECT LINK (4+ letters, starting on the tile the last word
+  // ended on): the screenshots should show the twist, not just long words.
+  const perfect = options.filter(
+    ([word, path]) =>
+      game.lastEnd !== null &&
+      path[0][0] === game.lastEnd[0] &&
+      path[0][1] === game.lastEnd[1] &&
+      word.length >= 4,
+  );
+  if (perfect.length > 0) return perfect[0];
+  if (options.length > 0) return options[0];
+  // Rescue: no chain-legal word left — any unused word restarts the chain
+  // at 1.0x, so the autopilot (and the player) never dead-ends.
+  const rescue = findWords(game.tiles, null, 400)
+    .filter(([word]) => !game.usedWords.has(word))
+    .sort((a, b) => b[0].length - a[0].length || b[0].localeCompare(a[0]));
+  return rescue[0] ?? null;
 }
 
 /** Play one autopilot word through the real submit path. */
@@ -41,9 +57,10 @@ function playAndTrace(game, count) {
 /**
  * Put `game` into the named scene and return the screen to show.
  * start: the how-to screen over a fresh board.
- * play: a round in progress, 3 words in, chain building, timer ~1:23.
- * play2: a hot round, 6 words in, long chain, big score, a long word traced.
- * end: the round over after a full round of real play.
+ * play: a round in progress, 3 words in, chain building, a PERFECT LINK
+ *   just fired, timer ~1:23, the next word half-traced with its line drawn.
+ * play2: a hot round, 6 words in, surge ×5 fired, big score, a long word traced.
+ * end: the round over after a full round of real play, with its grade.
  */
 export function stageShot(name, game) {
   if (name !== 'play' && name !== 'play2' && name !== 'end') {
@@ -60,7 +77,7 @@ export function stageShot(name, game) {
     game.elapsed = 74;
     game.secondsLeft = 120 - 74;
   } else {
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       if (!playOne(game)) break;
     }
     game.elapsed = 120;
